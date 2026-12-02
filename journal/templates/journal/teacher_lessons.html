@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Мои занятия{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Мои занятия</h1>
+
+<form method="get" class="row g-3 mb-4 align-items-end">
+    <div class="col-auto">
+        {{ filter_form.subject.label_tag }}
+        {{ filter_form.subject }}
+    </div>
+    <div class="col-auto">
+        {{ filter_form.period.label_tag }}
+        {{ filter_form.period }}
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Фильтровать</button>
+        <a href="{% url 'teacher_lessons' %}" class="btn btn-outline-secondary">Сбросить</a>
+    </div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Дата</th>
+                <th>Дисциплина</th>
+                <th>Группа</th>
+                <th>Период</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lesson in page_obj %}
+            <tr>
+                <td>{{ lesson.date|date:'d.m.Y' }}</td>
+                <td>{{ lesson.subject.name }}</td>
+                <td>{{ lesson.group.name }}</td>
+                <td>{{ lesson.period.name|default:'—' }}</td>
+                <td>
+                    <a class="btn btn-sm btn-outline-primary me-1" href="{% url 'teacher_lesson_attendance' lesson.pk %}">Посещаемость</a>
+                    <a class="btn btn-sm btn-success" href="{% url 'lesson_mark_attendance' lesson.pk %}">Отметить</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5">Нет занятий.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'journal/pagination.html' %}
+{% endblock %}

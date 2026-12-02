@@ -1,12 +1,18 @@
+import csv
+from functools import wraps
+
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.shortcuts import redirect, render
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 
 from .decorators import teacher_required
-from .forms import AttendanceForm, RegisterForm
-from .models import Student
+from .forms import AttendanceForm, LessonAttendanceForm, LessonFilterForm, RegisterForm
+from .models import Attendance, Group, Lesson, Student
 
 
 def index(request):
@@ -106,3 +112,197 @@ def attendance_stats(request):
         )
 
     return render(request, 'journal/stats.html', {'stats': stats})
+
+
+def student_required(view_func):
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        user = request.user
+        if not user.is_active or user.is_teacher() or not user.is_student():
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+
+    return login_required(wrapped)
+
+
+@teacher_required
+def teacher_groups(request):
+    teacher = request.user.teacher_profile
+    groups = (
+        Group.objects.filter(lessons__teacher=teacher)
+        .distinct()
+        .order_by('name', 'pk')
+    )
+    page_obj = Paginator(groups, 10).get_page(request.GET.get('page'))
+    return render(request, 'journal/teacher_groups.html', {'page_obj': page_obj})
+
+
+@teacher_required
+def teacher_group_students(request, group_id):
+    teacher = request.user.teacher_profile
+    allowed = Group.objects.filter(lessons__teacher=teacher).distinct()
+    group = get_object_or_404(allowed, pk=group_id)
+    students = (
+        Student.objects.filter(group=group)
+        .select_related('user_profile')
+        .order_by('name', 'pk')
+    )
+    page_obj = Paginator(students, 20).get_page(request.GET.get('page'))
+    return render(request, 'journal/teacher_group_students.html', {
+        'group': group,
+        'page_obj': page_obj,
+    })
+
+
+@teacher_required
+def teacher_lessons(request):
+    teacher = request.user.teacher_profile
+    lessons = (
+        Lesson.objects.filter(teacher=teacher)
+        .select_related('group', 'subject', 'lesson_type', 'period')
+    )
+
+    filter_form = LessonFilterForm(request.GET)
+    if filter_form.is_valid():
+        subject = filter_form.cleaned_data.get('subject')
+        period = filter_form.cleaned_data.get('period')
+        if subject:
+            lessons = lessons.filter(subject=subject)
+        if period:
+            lessons = lessons.filter(period=period)
+
+    lessons = lessons.order_by('-date', 'pk')
+    page_obj = Paginator(lessons, 15).get_page(request.GET.get('page'))
+
+    return render(request, 'journal/teacher_lessons.html', {
+        'page_obj': page_obj,
+        'filter_form': filter_form,
+    })
+
+
+@teacher_required
+def teacher_lesson_attendance(request, lesson_id):
+    teacher = request.user.teacher_profile
+    lesson = get_object_or_404(
+        Lesson.objects.select_related('group', 'subject'),
+        pk=lesson_id,
+        teacher=teacher,
+    )
+    records = (
+        Attendance.objects.filter(lesson=lesson)
+        .select_related('student', 'status')
+        .order_by('student__name', 'pk')
+    )
+    page_obj = Paginator(records, 30).get_page(request.GET.get('page'))
+    return render(request, 'journal/teacher_lesson_attendance.html', {
+        'lesson': lesson,
+        'page_obj': page_obj,
+    })
+
+
+@teacher_required
+def lesson_mark_attendance(request, lesson_id):
+    teacher = request.user.teacher_profile
+    lesson = get_object_or_404(
+        Lesson.objects.select_related('group', 'subject'),
+        pk=lesson_id,
+        teacher=teacher,
+    )
+
+    if request.method == 'POST':
+        form = LessonAttendanceForm(lesson, request.POST)
+        if form.is_valid():
+            for student in Student.objects.filter(group=lesson.group):
+                field_name = f'student_{student.pk}'
+                present = form.cleaned_data.get(field_name, False)
+                Attendance.objects.update_or_create(
+                    student=student,
+                    lesson=lesson,
+                    defaults={
+                        'date': lesson.date,
+                        'present': present,
+                        'changed_by': request.user,
+                    },
+                )
+            return redirect('teacher_lesson_attendance', lesson_id=lesson.pk)
+    else:
+        form = LessonAttendanceForm(lesson)
+
+    return render(request, 'journal/lesson_mark_attendance.html', {
+        'lesson': lesson,
+        'form': form,
+    })
+
+
+@teacher_required
+def absence_report(request):
+    teacher = request.user.teacher_profile
+    report = (
+        Lesson.objects.filter(teacher=teacher)
+        .values('subject__name', 'group__name')
+        .annotate(
+            total_lessons=Count('id', distinct=True),
+            total_absences=Count(
+                'attendance_records',
+                filter=Q(attendance_records__present=False),
+                distinct=True,
+            ),
+        )
+        .order_by('-total_absences', 'subject__name', 'group__name')
+    )
+    return render(request, 'journal/absence_report.html', {'report': report})
+
+
+@teacher_required
+def lesson_export_csv(request, lesson_id):
+    teacher = request.user.teacher_profile
+    lesson = get_object_or_404(
+        Lesson.objects.select_related('group', 'subject'),
+        pk=lesson_id,
+        teacher=teacher,
+    )
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = (
+        f'attachment; filename="attendance_{lesson.pk}.csv"'
+    )
+    response.write('\ufeff')
+
+    writer = csv.writer(response)
+    writer.writerow([
+        'Студент',
+        'Группа',
+        'Дата',
+        'Дисциплина',
+        'Присутствовал',
+        'Статус',
+    ])
+
+    records = (
+        Attendance.objects.filter(lesson=lesson)
+        .select_related('student', 'student__group', 'status')
+        .order_by('student__name')
+    )
+
+    for record in records:
+        writer.writerow([
+            record.student.name,
+            record.student.group.name,
+            record.date.strftime('%d.%m.%Y'),
+            lesson.subject.name,
+            'Да' if record.present else 'Нет',
+            record.status.name if record.status else '',
+        ])
+
+    return response
+
+
+@student_required
+def student_attendance(request):
+    records = (
+        Attendance.objects.filter(student__user_profile=request.user)
+        .select_related('lesson__subject', 'status')
+        .order_by('-date', '-pk')
+    )
+    page_obj = Paginator(records, 15).get_page(request.GET.get('page'))
+    return render(request, 'journal/student_attendance.html', {'page_obj': page_obj})
