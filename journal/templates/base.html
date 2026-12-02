@@ -11,9 +11,23 @@
         <ul>
             <li><a href="{% url 'home' %}">Главная</a></li>
             <li><a href="{% url 'about' %}">О системе</a></li>
-            <li><a href="{% url 'register' %}">Регистрация</a></li>
-            {% if user.is_staff %}
-            <li><a href="{% url 'attendance_add' %}">Отметить посещаемость</a></li>
+            {% if user.is_authenticated %}
+                {% if user.is_student and not user.is_teacher %}
+                    <li><a href="{% url 'profile' %}">Мой профиль</a></li>
+                {% endif %}
+                {% if user.is_teacher %}
+                    <li><a href="{% url 'attendance_add' %}">Отметить посещаемость</a></li>
+                    <li><a href="{% url 'attendance_stats' %}">Статистика</a></li>
+                {% endif %}
+                <li>
+                    <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" style="background:none;border:none;color:#2c3e50;cursor:pointer;padding:0;">Выйти</button>
+                    </form>
+                </li>
+            {% else %}
+                <li><a href="{% url 'login' %}">Войти</a></li>
+                <li><a href="{% url 'register' %}">Регистрация</a></li>
             {% endif %}
         </ul>
     </nav>

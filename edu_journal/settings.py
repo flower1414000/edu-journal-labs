@@ -128,3 +128,6 @@ MAILERS = {
 }
 
 AUTH_USER_MODEL = 'journal.User'
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'home'
