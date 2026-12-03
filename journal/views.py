@@ -90,25 +90,39 @@ def profile(request):
 
 @teacher_required
 def add_attendance(request):
+    teacher = request.user.teacher_profile
     if request.method == 'POST':
         form = AttendanceForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return redirect('attendance_list')
     else:
         form = AttendanceForm()
+    form.fields['student'].queryset = Student.objects.filter(
+        group__lessons__teacher=teacher
+    ).distinct().order_by('name')
+
+    if request.method == 'POST' and form.is_valid():
+        attendance = form.save(commit=False)
+        attendance.changed_by = request.user
+        attendance.save()
+        return redirect('attendance_list')
+
     return render(request, 'journal/add_attendance.html', {'form': form})
 
 
 @teacher_required
 def attendance_list(request):
+    teacher = request.user.teacher_profile
     records = (
         Attendance.objects
+        .filter(
+            Q(lesson__teacher=teacher) |
+            Q(lesson__isnull=True, changed_by=request.user)
+        )
         .select_related('student', 'student__group')
         .order_by('-date', '-pk')
     )
     page_obj = Paginator(records, 20).get_page(request.GET.get('page'))
     return render(request, 'journal/attendance_list.html', {'page_obj': page_obj})
+
 
 
 @teacher_required
