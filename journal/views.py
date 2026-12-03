@@ -17,7 +17,7 @@ from .forms import (
     RegisterForm,
     StatsFilterForm,
 )
-from .models import Attendance, Group, Lesson, Student
+from .models import Attendance, Group, Lesson, Student, Subject
 
 
 
@@ -216,6 +216,9 @@ def teacher_lessons(request):
     )
 
     filter_form = LessonFilterForm(request.GET)
+    filter_form.fields['subject'].queryset = Subject.objects.filter(lessons__teacher=teacher).distinct()
+
+    
     if filter_form.is_valid():
         subject = filter_form.cleaned_data.get('subject')
         period = filter_form.cleaned_data.get('period')
