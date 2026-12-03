@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Статистика по группам{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Статистика по группам</h1>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Группа</th>
+                <th>Курс</th>
+                <th>Кол-во студентов</th>
+                <th>Всего присутствий</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for group in groups %}
+        <tr>
+            <td>{{ group.name }}</td>
+            <td>{{ group.course|default:'—' }}</td>
+            <td>{{ group.student_count }}</td>
+            <td>{{ group.present_count }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">Групп пока нет.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -13,16 +13,16 @@
             </tr>
         </thead>
         <tbody>
-            {% for row in report %}
-            <tr>
-                <td>{{ row.subject__name }}</td>
-                <td>{{ row.group__name }}</td>
-                <td>{{ row.total_lessons }}</td>
-                <td>{{ row.total_absences }}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4">Данных нет.</td></tr>
-            {% endfor %}
+        {% for row in report %}
+        <tr>
+            <td>{{ row.subject__name }}</td>
+            <td>{{ row.group__name }}</td>
+            <td>{{ row.total_lessons }}</td>
+            <td>{{ row.total_absences }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">Данных пока нет.</td></tr>
+        {% endfor %}
         </tbody>
     </table>
 </div>

@@ -8,8 +8,6 @@ from simple_history.models import HistoricalRecords
 
 
 class User(AbstractUser):
-    """Существующая пользовательская модель из работ 1–2."""
-
     def is_student(self):
         return hasattr(self, 'student_profile')
 
@@ -51,6 +49,7 @@ class Group(models.Model):
     term_number = models.CharField('Учебный период', max_length=2, blank=True)
     semestr = models.CharField('Семестр', max_length=10, blank=True)
     status = models.BooleanField('Активная группа', default=True)
+    course = models.PositiveSmallIntegerField('Курс', null=True, blank=True)
     history = HistoricalRecords()
 
     class Meta:
@@ -80,11 +79,7 @@ class Subject(models.Model):
 
 class Student(models.Model):
     name = models.CharField('ФИО студента', max_length=100)
-    group = models.ForeignKey(
-        Group,
-        on_delete=models.PROTECT,
-        verbose_name='Группа',
-    )
+    group = models.ForeignKey(Group, on_delete=models.PROTECT, verbose_name='Группа')
     user_profile = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -99,6 +94,7 @@ class Student(models.Model):
     starosta = models.BooleanField('Староста', default=False)
     expelled = models.BooleanField('Отчислен', default=False)
     status = models.CharField('Статус обучения', max_length=100, blank=True)
+    birth_date = models.DateField('Дата рождения', null=True, blank=True)
     history = HistoricalRecords()
 
     class Meta:
@@ -122,12 +118,7 @@ class Teacher(models.Model):
     first_name = models.CharField('Имя', max_length=100, blank=True)
     second_name = models.CharField('Отчество', max_length=100, blank=True)
     id_teacher = models.CharField('Идентификатор преподавателя', max_length=100, null=True, blank=True, unique=True)
-    subjects = models.ManyToManyField(
-        Subject,
-        blank=True,
-        related_name='teachers',
-        verbose_name='Дисциплины',
-    )
+    subjects = models.ManyToManyField(Subject, blank=True, related_name='teachers', verbose_name='Дисциплины')
     academic_degree = models.CharField('Учёная степень', max_length=200, blank=True)
     position = models.CharField('Должность', max_length=200, blank=True)
     status = models.BooleanField('Действующий', default=True)
@@ -156,38 +147,11 @@ class LessonType(models.Model):
 
 class Lesson(models.Model):
     id_lesson = models.CharField('ID из расписания', max_length=100, unique=True, null=True, blank=True)
-    group = models.ForeignKey(
-        Group,
-        on_delete=models.PROTECT,
-        related_name='lessons',
-        verbose_name='Группа',
-    )
-    subject = models.ForeignKey(
-        Subject,
-        on_delete=models.PROTECT,
-        related_name='lessons',
-        verbose_name='Дисциплина',
-    )
-    teacher = models.ForeignKey(
-        Teacher,
-        on_delete=models.PROTECT,
-        related_name='lessons',
-        verbose_name='Преподаватель',
-    )
-    lesson_type = models.ForeignKey(
-        LessonType,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        verbose_name='Тип',
-    )
-    period = models.ForeignKey(
-        Period,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        verbose_name='Период',
-    )
+    group = models.ForeignKey(Group, on_delete=models.PROTECT, related_name='lessons', verbose_name='Группа')
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name='lessons', verbose_name='Дисциплина')
+    teacher = models.ForeignKey(Teacher, on_delete=models.PROTECT, related_name='lessons', verbose_name='Преподаватель')
+    lesson_type = models.ForeignKey(LessonType, on_delete=models.PROTECT, null=True, blank=True, verbose_name='Тип')
+    period = models.ForeignKey(Period, on_delete=models.PROTECT, null=True, blank=True, verbose_name='Период')
     topic = models.CharField('Тема занятия', max_length=200, blank=True)
     date = models.DateField('Дата занятия')
     status = models.BooleanField('Проведено', default=False)
@@ -238,37 +202,22 @@ class AttendanceStatus(models.Model):
 
 
 class Attendance(models.Model):
-    student = models.ForeignKey(
-        Student,
-        on_delete=models.PROTECT,
-        verbose_name='Студент',
-    )
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, verbose_name='Студент')
     date = models.DateField('Дата занятия')
     present = models.BooleanField('Присутствовал', default=True)
     lesson = models.ForeignKey(
-        Lesson,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name='attendance_records',
-        verbose_name='Занятие',
+        Lesson, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='attendance_records', verbose_name='Занятие',
     )
     status = models.ForeignKey(
-        AttendanceStatus,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
+        AttendanceStatus, on_delete=models.PROTECT, null=True, blank=True,
         verbose_name='Уточнённый статус',
     )
     time_create = models.DateTimeField('Создано', default=timezone.now, editable=False)
     time_update = models.DateTimeField('Изменено', null=True, blank=True, auto_now=True)
     changed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='modified_attendance',
-        verbose_name='Последнее изменение',
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='modified_attendance', verbose_name='Последнее изменение',
     )
     history = HistoricalRecords()
 

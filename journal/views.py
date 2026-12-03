@@ -1,5 +1,4 @@
 import csv
-from functools import wraps
 
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
@@ -10,9 +9,16 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .decorators import teacher_required
-from .forms import AttendanceForm, LessonAttendanceForm, LessonFilterForm, RegisterForm
+from .decorators import student_required, teacher_required
+from .forms import (
+    AttendanceForm,
+    LessonAttendanceForm,
+    LessonFilterForm,
+    RegisterForm,
+    StatsFilterForm,
+)
 from .models import Attendance, Group, Lesson, Student
+
 
 
 def index(request):
@@ -27,6 +33,10 @@ def about(request):
     return render(request, 'journal/about.html')
 
 
+def contacts(request):
+    return render(request, 'journal/contacts.html')
+
+
 def register(request):
     if request.user.is_authenticated:
         return redirect('home')
@@ -35,6 +45,13 @@ def register(request):
         form = RegisterForm(request.POST)
         if form.is_valid():
             user = form.save()
+            group = form.cleaned_data.get('group')
+            if group:
+                Student.objects.create(
+                    name=user.get_full_name() or user.username,
+                    group=group,
+                    user_profile=user,
+                )
             login(request, user)
             return redirect('home')
     else:
@@ -49,8 +66,7 @@ def user_login(request):
     if request.method == 'POST':
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
-            user = form.get_user()
-            login(request, user)
+            login(request, form.get_user())
             return redirect('home')
     else:
         form = AuthenticationForm()
@@ -68,16 +84,8 @@ def profile(request):
     if request.user.is_teacher():
         return redirect('home')
 
-    student = (
-        request.user.student_profile
-        if request.user.is_student()
-        else None
-    )
-    return render(
-        request,
-        'journal/profile.html',
-        {'student': student},
-    )
+    student = request.user.student_profile if request.user.is_student() else None
+    return render(request, 'journal/profile.html', {'student': student})
 
 
 @teacher_required
@@ -86,16 +94,28 @@ def add_attendance(request):
         form = AttendanceForm(request.POST)
         if form.is_valid():
             form.save()
-            return redirect('home')
+            return redirect('attendance_list')
     else:
         form = AttendanceForm()
     return render(request, 'journal/add_attendance.html', {'form': form})
 
 
 @teacher_required
+def attendance_list(request):
+    records = (
+        Attendance.objects
+        .select_related('student', 'student__group')
+        .order_by('-date', '-pk')
+    )
+    page_obj = Paginator(records, 20).get_page(request.GET.get('page'))
+    return render(request, 'journal/attendance_list.html', {'page_obj': page_obj})
+
+
+@teacher_required
 def attendance_stats(request):
     stats = (
-        Student.objects.select_related('group')
+        Student.objects
+        .select_related('group')
         .annotate(
             total=Count('attendance'),
             attended=Count('attendance', filter=Q(attendance__present=True)),
@@ -104,32 +124,63 @@ def attendance_stats(request):
         .order_by('-absences', 'name', 'pk')
     )
 
+    filter_form = StatsFilterForm(request.GET)
+    if filter_form.is_valid():
+        start = filter_form.cleaned_data.get('date_start')
+        end = filter_form.cleaned_data.get('date_end')
+        if start:
+            stats = stats.filter(attendance__date__gte=start)
+        if end:
+            stats = stats.filter(attendance__date__lte=end)
+
     for student in stats:
         student.attendance_percent = (
-            student.attended * 100 / student.total
-            if student.total
-            else None
+            (student.attended * 100 / student.total) if student.total else None
         )
 
-    return render(request, 'journal/stats.html', {'stats': stats})
+    return render(
+        request,
+        'journal/stats.html',
+        {'stats': stats, 'filter_form': filter_form},
+    )
 
 
-def student_required(view_func):
-    @wraps(view_func)
-    def wrapped(request, *args, **kwargs):
-        user = request.user
-        if not user.is_active or user.is_teacher() or not user.is_student():
-            raise PermissionDenied
-        return view_func(request, *args, **kwargs)
+@teacher_required
+def group_stats(request):
+    groups = (
+        Group.objects
+        .annotate(
+            student_count=Count('student', distinct=True),
+            present_count=Count(
+                'student__attendance',
+                filter=Q(student__attendance__present=True),
+            ),
+        )
+        .order_by('name', 'pk')
+    )
+    return render(request, 'journal/group_stats.html', {'groups': groups})
 
-    return login_required(wrapped)
+
+@teacher_required
+def students_absences(request):
+    students = (
+        Student.objects
+        .select_related('group')
+        .annotate(
+            absences=Count('attendance', filter=Q(attendance__present=False))
+        )
+        .filter(absences__gt=5)
+        .order_by('-absences', 'name')
+    )
+    return render(request, 'journal/students_absences.html', {'students': students})
 
 
 @teacher_required
 def teacher_groups(request):
     teacher = request.user.teacher_profile
     groups = (
-        Group.objects.filter(lessons__teacher=teacher)
+        Group.objects
+        .filter(lessons__teacher=teacher)
         .distinct()
         .order_by('name', 'pk')
     )
@@ -143,7 +194,8 @@ def teacher_group_students(request, group_id):
     allowed = Group.objects.filter(lessons__teacher=teacher).distinct()
     group = get_object_or_404(allowed, pk=group_id)
     students = (
-        Student.objects.filter(group=group)
+        Student.objects
+        .filter(group=group)
         .select_related('user_profile')
         .order_by('name', 'pk')
     )
@@ -158,7 +210,8 @@ def teacher_group_students(request, group_id):
 def teacher_lessons(request):
     teacher = request.user.teacher_profile
     lessons = (
-        Lesson.objects.filter(teacher=teacher)
+        Lesson.objects
+        .filter(teacher=teacher)
         .select_related('group', 'subject', 'lesson_type', 'period')
     )
 
@@ -189,7 +242,8 @@ def teacher_lesson_attendance(request, lesson_id):
         teacher=teacher,
     )
     records = (
-        Attendance.objects.filter(lesson=lesson)
+        Attendance.objects
+        .filter(lesson=lesson)
         .select_related('student', 'status')
         .order_by('student__name', 'pk')
     )
@@ -238,7 +292,8 @@ def lesson_mark_attendance(request, lesson_id):
 def absence_report(request):
     teacher = request.user.teacher_profile
     report = (
-        Lesson.objects.filter(teacher=teacher)
+        Lesson.objects
+        .filter(teacher=teacher)
         .values('subject__name', 'group__name')
         .annotate(
             total_lessons=Count('id', distinct=True),
@@ -270,16 +325,12 @@ def lesson_export_csv(request, lesson_id):
 
     writer = csv.writer(response)
     writer.writerow([
-        'Студент',
-        'Группа',
-        'Дата',
-        'Дисциплина',
-        'Присутствовал',
-        'Статус',
+        'Студент', 'Группа', 'Дата', 'Дисциплина', 'Присутствовал', 'Статус',
     ])
 
     records = (
-        Attendance.objects.filter(lesson=lesson)
+        Attendance.objects
+        .filter(lesson=lesson)
         .select_related('student', 'student__group', 'status')
         .order_by('student__name')
     )
@@ -300,7 +351,8 @@ def lesson_export_csv(request, lesson_id):
 @student_required
 def student_attendance(request):
     records = (
-        Attendance.objects.filter(student__user_profile=request.user)
+        Attendance.objects
+        .filter(student__user_profile=request.user)
         .select_related('lesson__subject', 'status')
         .order_by('-date', '-pk')
     )

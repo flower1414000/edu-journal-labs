@@ -3,23 +3,23 @@ from django.contrib.auth.admin import UserAdmin
 from simple_history.admin import SimpleHistoryAdmin
 
 from .models import (
-    Attendance,
-    AttendanceStatus,
-    Group,
-    Lesson,
-    LessonType,
-    Period,
-    Student,
-    Subject,
-    Teacher,
-    User,
+    Attendance, AttendanceStatus, Group, Lesson, LessonType,
+    Period, Student, Subject, Teacher, User,
 )
 
 
-@admin.action(description='Отметить выбранные как присутствовавшие', permissions=['change'])
-def mark_as_present(self, request, queryset):
+class StudentInline(admin.TabularInline):
+    model = Student
+    extra = 1
+
+
+@admin.action(
+    description='Отметить выбранные как присутствовавшие',
+    permissions=['change'],
+)
+def mark_as_present(modeladmin, request, queryset):
     count = queryset.update(present=True)
-    self.message_user(request, f'Обновлено записей: {count}')
+    modeladmin.message_user(request, f'Обновлено записей: {count}')
 
 
 @admin.register(Group)
@@ -28,6 +28,7 @@ class GroupAdmin(admin.ModelAdmin):
     list_display_links = ('id', 'name')
     list_filter = ('status', 'year_priem')
     search_fields = ('name', 'id_group')
+    inlines = [StudentInline]
 
 
 @admin.register(Student)
@@ -35,7 +36,7 @@ class StudentAdmin(admin.ModelAdmin):
     list_display = ('id', 'name', 'group', 'starosta', 'expelled')
     list_display_links = ('id', 'name')
     list_filter = ('group', 'starosta', 'expelled')
-    search_fields = ('name', 'last_name', 'first_name')
+    search_fields = ('name', 'last_name', 'first_name', 'group__name')
     autocomplete_fields = ('group', 'user_profile')
 
 
@@ -50,6 +51,11 @@ class AttendanceAdmin(admin.ModelAdmin):
     fields = ('student', 'date', 'present', 'lesson', 'status', 'changed_by')
     actions = (mark_as_present,)
 
+    def get_readonly_fields(self, request, obj=None):
+        if obj:
+            return ('student', 'date')
+        return ()
+
 
 @admin.register(Teacher)
 class TeacherAdmin(admin.ModelAdmin):
@@ -59,8 +65,6 @@ class TeacherAdmin(admin.ModelAdmin):
     search_fields = ('name', 'user_profile__username')
     autocomplete_fields = ('user_profile', 'subjects')
 
-
-# --- Новые модели для Лабораторной №3 ---
 
 @admin.register(Period)
 class PeriodAdmin(SimpleHistoryAdmin):

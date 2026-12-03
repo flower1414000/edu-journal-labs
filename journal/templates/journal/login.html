@@ -1,12 +1,22 @@
 {% extends 'base.html' %}
-
 {% block title %}Вход{% endblock %}
-
 {% block content %}
-<h1>Вход в систему</h1>
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Войти</button>
-</form>
+<h1 class="h3 mb-3">Вход в систему</h1>
+<div class="card p-4">
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3 row">
+            <label for="{{ field.id_for_label }}" class="col-sm-4 col-form-label">{{ field.label }}</label>
+            <div class="col-sm-8">
+                {{ field }}
+                {% if field.errors %}
+                    <div class="invalid-feedback d-block">{{ field.errors.0 }}</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary">Войти</button>
+    </form>
+</div>
 {% endblock %}

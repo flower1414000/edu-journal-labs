@@ -30,20 +30,20 @@
             </tr>
         </thead>
         <tbody>
-            {% for lesson in page_obj %}
-            <tr>
-                <td>{{ lesson.date|date:'d.m.Y' }}</td>
-                <td>{{ lesson.subject.name }}</td>
-                <td>{{ lesson.group.name }}</td>
-                <td>{{ lesson.period.name|default:'—' }}</td>
-                <td>
-                    <a class="btn btn-sm btn-outline-primary me-1" href="{% url 'teacher_lesson_attendance' lesson.pk %}">Посещаемость</a>
-                    <a class="btn btn-sm btn-success" href="{% url 'lesson_mark_attendance' lesson.pk %}">Отметить</a>
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5">Нет занятий.</td></tr>
-            {% endfor %}
+        {% for lesson in page_obj %}
+        <tr>
+            <td>{{ lesson.date|date:'d.m.Y' }}</td>
+            <td>{{ lesson.subject.name }}</td>
+            <td>{{ lesson.group.name }}</td>
+            <td>{{ lesson.period.name|default:'—' }}</td>
+            <td>
+                <a class="btn btn-sm btn-outline-primary me-1" href="{% url 'teacher_lesson_attendance' lesson.pk %}">Посещаемость</a>
+                <a class="btn btn-sm btn-success" href="{% url 'lesson_mark_attendance' lesson.pk %}">Отметить</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">Нет занятий.</td></tr>
+        {% endfor %}
         </tbody>
     </table>
 </div>

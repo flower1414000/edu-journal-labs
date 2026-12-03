@@ -1,21 +1,40 @@
 {% extends 'base.html' %}
-
 {% block title %}Статистика посещаемости{% endblock %}
-
 {% block content %}
-<h1>Статистика посещаемости по студентам</h1>
-<table>
-    <thead>
-        <tr>
-            <th>Студент</th>
-            <th>Группа</th>
-            <th>Всего отметок</th>
-            <th>Присутствия</th>
-            <th>Пропуски</th>
-            <th>Посещаемость</th>
-        </tr>
-    </thead>
-    <tbody>
+<h1 class="h3 mb-3">Статистика посещаемости по студентам</h1>
+
+<form method="get" class="row g-3 mb-4 align-items-end">
+    <div class="col-auto">
+        {{ filter_form.date_start.label_tag }}
+        {{ filter_form.date_start }}
+    </div>
+    <div class="col-auto">
+        {{ filter_form.date_end.label_tag }}
+        {{ filter_form.date_end }}
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Фильтровать</button>
+        <a href="{% url 'attendance_stats' %}" class="btn btn-outline-secondary">Сбросить</a>
+    </div>
+</form>
+
+{% if filter_form.non_field_errors %}
+    <div class="alert alert-danger">{{ filter_form.non_field_errors }}</div>
+{% endif %}
+
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Студент</th>
+                <th>Группа</th>
+                <th>Всего отметок</th>
+                <th>Присутствия</th>
+                <th>Пропуски</th>
+                <th>Посещаемость</th>
+            </tr>
+        </thead>
+        <tbody>
         {% for student in stats %}
         <tr>
             <td>{{ student.name }}</td>
@@ -34,6 +53,7 @@
         {% empty %}
         <tr><td colspan="6">Студентов пока нет.</td></tr>
         {% endfor %}
-    </tbody>
-</table>
+        </tbody>
+    </table>
+</div>
 {% endblock %}

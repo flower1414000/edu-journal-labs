@@ -4,7 +4,13 @@
 <h1 class="h3 mb-3">Студенты группы {{ group.name }}</h1>
 <div class="table-responsive">
     <table class="table table-striped align-middle">
-        <thead><tr><th>ФИО</th><th>Статус</th><th>Учётная запись</th></tr></thead>
+        <thead>
+            <tr>
+                <th>ФИО</th>
+                <th>Статус</th>
+                <th>Учётная запись</th>
+            </tr>
+        </thead>
         <tbody>
         {% for student in page_obj %}
         <tr>
