@@ -127,25 +127,27 @@ def attendance_list(request):
 
 @teacher_required
 def attendance_stats(request):
-    stats = (
-        Student.objects
-        .select_related('group')
-        .annotate(
-            total=Count('attendance'),
-            attended=Count('attendance', filter=Q(attendance__present=True)),
-            absences=Count('attendance', filter=Q(attendance__present=False)),
-        )
-        .order_by('-absences', 'name', 'pk')
-    )
-
     filter_form = StatsFilterForm(request.GET)
+    att_filter = Q()
+
     if filter_form.is_valid():
         start = filter_form.cleaned_data.get('date_start')
         end = filter_form.cleaned_data.get('date_end')
         if start:
-            stats = stats.filter(attendance__date__gte=start)
+            att_filter &= Q(attendance__date__gte=start)
         if end:
-            stats = stats.filter(attendance__date__lte=end)
+            att_filter &= Q(attendance__date__lte=end)
+
+    stats = (
+        Student.objects
+        .select_related('group')
+        .annotate(
+            total=Count('attendance', filter=att_filter, distinct=True),
+            attended=Count('attendance', filter=att_filter & Q(attendance__present=True), distinct=True),
+            absences=Count('attendance', filter=att_filter & Q(attendance__present=False), distinct=True),
+        )
+        .order_by('-absences', 'name', 'pk')
+    )
 
     for student in stats:
         student.attendance_percent = (
@@ -157,6 +159,7 @@ def attendance_stats(request):
         'journal/stats.html',
         {'stats': stats, 'filter_form': filter_form},
     )
+
 
 
 @teacher_required
