@@ -1,5 +1,6 @@
 import csv
 
+import requests
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
@@ -378,3 +379,25 @@ def student_attendance(request):
     )
     page_obj = Paginator(records, 15).get_page(request.GET.get('page'))
     return render(request, 'journal/student_attendance.html', {'page_obj': page_obj})
+
+
+def api_women(request):
+    women_list = []
+    api_error = ''
+    try:
+        response = requests.get(
+            'http://127.0.0.1:8001/api/v1/womenlist/', timeout=5
+        )
+        response.raise_for_status()
+        women_list = response.json()
+    except (requests.ConnectionError, requests.Timeout):
+        api_error = (
+            'API-сервер недоступен. Запустите проект drfsite командой '
+            'python manage.py runserver 8001'
+        )
+    except requests.HTTPError as exc:
+        api_error = f'Ошибка ответа API: {exc}'
+    return render(request, 'journal/api_women.html', {
+        'women_list': women_list,
+        'api_error': api_error,
+    })

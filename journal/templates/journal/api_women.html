@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Данные из API{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Данные из API-проекта drfsite</h1>
+
+{% if api_error %}
+    <div class="alert alert-danger">{{ api_error }}</div>
+{% elif women_list %}
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Заголовок</th>
+                    <th>ID категории</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for item in women_list %}
+                <tr>
+                    <td>{{ item.id }}</td>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.cat }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="alert alert-warning">
+        API вернул пустой список. Добавьте записи в админке drfsite.
+    </div>
+{% endif %}
+{% endblock %}

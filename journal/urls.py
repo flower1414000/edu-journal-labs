@@ -23,4 +23,5 @@ urlpatterns = [
     path('teacher/lessons/<int:lesson_id>/export/', views.lesson_export_csv, name='lesson_export_csv'),
     path('teacher/report/', views.absence_report, name='absence_report'),
     path('student/attendance/', views.student_attendance, name='student_attendance'),
+    path('api/women/', views.api_women, name='api_women'),
 ]
